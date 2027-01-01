@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createTableLink, parseHash, toHash } from '../link'
-import { addressKind, requestLocalAddress } from '../address'
+import {
+  countProbes,
+  findObstacle,
+  readAddress,
+  readDescription,
+  requestLocalAddress,
+} from '../address'
 import { deviceName } from '../deviceName'
 import { routeOf } from '../route'
 
@@ -58,15 +64,60 @@ describe('routeOf', () => {
   })
 })
 
-describe('addressKind', () => {
-  it('tells stand-in names from real addresses', () => {
+describe('readAddress', () => {
+  it('tells stand-in names from real addresses, and never gives those away', () => {
     const candidate = (address: string) =>
       `candidate:1 1 udp 2113937151 ${address} 52778 typ host generation 0`
 
-    expect(addressKind(candidate('4d1f0c1e-0000-4000-8000-000000000000.local'))).toBe('hidden')
-    expect(addressKind(candidate('192.168.0.10'))).toBe('real')
-    expect(addressKind(candidate('fd00::1'))).toBe('real')
-    expect(addressKind('')).toBeNull()
+    expect(readAddress(candidate('4d1f0c1e-0000-4000-8000-000000000000.local'))?.kind).toBe(
+      'hidden',
+    )
+    expect(readAddress(candidate('192.168.0.10'))).toEqual({ kind: 'real', network: '192.168.0.x' })
+    expect(readAddress(candidate('2001:db8::1'))).toEqual({ kind: 'real', network: 'IPv6' })
+    expect(readAddress('')).toBeNull()
+  })
+})
+
+describe('readDescription', () => {
+  it('finds the addresses between everything else', () => {
+    const sdp = [
+      'v=0',
+      'c=IN IP4 0.0.0.0',
+      'a=candidate:1 1 udp 2113937151 192.168.0.10 52778 typ host',
+      'a=candidate:2 1 udp 2113937151 2001:db8::1 52779 typ host',
+      'a=mid:0',
+    ].join('\r\n')
+
+    expect(readDescription(sdp).map(({ network }) => network)).toEqual(['192.168.0.x', 'IPv6'])
+    expect(readDescription('')).toEqual([])
+  })
+})
+
+describe('findObstacle', () => {
+  it('blames the hidden names only when neither side shows an address', () => {
+    expect(findObstacle(['hidden'], ['hidden'])).toBe('hidden')
+    expect(findObstacle(['hidden'], ['192.168.0.x'])).toBe('blocked')
+  })
+
+  it('recognises devices on different networks', () => {
+    expect(findObstacle(['192.168.0.x', 'IPv6'], ['10.20.30.x', 'IPv6'])).toBe('apart')
+    expect(findObstacle(['192.168.0.x', '172.18.0.x'], ['192.168.0.x'])).toBe('blocked')
+  })
+
+  it('does not call networks different when it cannot compare them', () => {
+    expect(findObstacle(['192.168.0.x'], ['IPv6'])).toBe('blocked')
+  })
+})
+
+describe('countProbes', () => {
+  it('adds up all pairs and copes with browsers that do not count', () => {
+    expect(
+      countProbes([
+        { type: 'candidate-pair', requestsSent: 4, responsesReceived: 1, requestsReceived: 2 },
+        { type: 'candidate-pair', requestsSent: 3 },
+        { type: 'transport', requestsSent: 99 },
+      ]),
+    ).toEqual({ sent: 7, answered: 1, received: 2 })
   })
 })
 

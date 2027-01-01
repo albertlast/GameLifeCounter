@@ -31,26 +31,29 @@ const retryWithAddress = () => {
   location.reload()
 }
 
-const { devices, total, taps, relays, log, addresses, failed, tap } = useTableConnection(link, {
-  name: ownName,
-  reveal,
-})
+const { devices, total, taps, relays, log, networks, probes, obstacle, tap } = useTableConnection(
+  link,
+  { name: ownName, reveal },
+)
 
 const ROUTES = { local: 'local network', internet: 'via internet', unknown: 'checking…' }
 
 const headline = computed(() => {
   if (devices.value.length) return `${devices.value.length + 1} devices connected`
-  if (failed.value) return 'Found a device, but could not connect to it'
+  if (obstacle.value) return 'Found a device, but could not connect to it'
   return relays.value.open ? 'Waiting for other devices' : 'Looking for the meeting point…'
 })
 
-const kinds = (side: 'own' | 'other') => [...addresses[side]].join(' + ') || 'none yet'
+const networkList = (side: 'own' | 'other') => [...networks[side]].join(', ') || 'none yet'
 
 const report = computed(() =>
   [
     `This device: ${ownName}, ${taps.value} taps`,
     `Relays: ${relays.value.open}/${relays.value.total}`,
-    `Addresses: own ${kinds('own')}, other ${kinds('other')}`,
+    `Own network: ${networkList('own')}`,
+    `Other network: ${networkList('other')}`,
+    `Packets: ${probes.value.sent} sent, ${probes.value.answered} answered, ${probes.value.received} received`,
+    ...(obstacle.value ? [`Obstacle: ${obstacle.value}`] : []),
     ...devices.value.map(
       ({ name, route, ping, taps }) => `${name}: ${ROUTES[route]}, ${ping ?? '?'} ms, ${taps} taps`,
     ),
@@ -81,14 +84,25 @@ const copyReport = async () => {
       computer instead.
     </p>
 
-    <section v-if="failed && !devices.length" class="card">
+    <section v-if="obstacle && !devices.length" class="card">
       <h2>The devices see each other, but cannot connect</h2>
-      <p>
+      <p v-if="obstacle === 'apart'">
+        They are on different networks. Check that both use the same Wi-Fi, and that neither is on
+        mobile data, a guest network or a VPN.
+      </p>
+      <p v-else-if="obstacle === 'blocked'">
+        Something between them drops the connection. Guest networks usually keep devices apart, and
+        many routers have a setting for whether Wi-Fi devices may talk to each other. A VPN or
+        firewall app on one of the devices does the same.
+      </p>
+      <p v-else>
         Your browser hides its local address, and this network does not pass the stand-in on. Allow
         the microphone on <strong>one</strong> device, best in Chrome, Edge or Safari, and the
         address becomes visible to the others at your table. Nothing is recorded or sent.
       </p>
-      <button class="action" type="button" @click="retryWithAddress">Allow and try again</button>
+      <button v-if="obstacle === 'hidden'" class="action" type="button" @click="retryWithAddress">
+        Allow and try again
+      </button>
     </section>
 
     <section class="card invite">

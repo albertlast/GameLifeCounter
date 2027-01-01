@@ -1,14 +1,15 @@
 import { computed, onScopeDispose, reactive, ref } from 'vue'
 import { getRelaySockets, joinRoom } from 'trystero'
-import { observedConnection, requestLocalAddress } from './address'
+import { countProbes, findObstacle, observedConnection, requestLocalAddress } from './address'
 import { readRoute } from './route'
-import type { AddressKind } from './address'
+import type { Probes } from './address'
 import type { Route } from './route'
 import type { TableLink } from './link'
 
 const APP_ID = 'albertlast.github.io/GameLifeCounter'
 const POLL_INTERVAL = 2000
 const LOG_LENGTH = 30
+const WATCHED_CONNECTIONS = 6
 
 export interface Device {
   id: string
@@ -43,7 +44,9 @@ export function useTableConnection(link: TableLink, { name, reveal = false }: Co
   const taps = ref(0)
   const relays = ref({ open: 0, total: 0 })
   const log = ref<string[]>([])
-  const addresses = reactive({ own: new Set<AddressKind>(), other: new Set<AddressKind>() })
+  const networks = reactive({ own: new Set<string>(), other: new Set<string>() })
+  /** Of the attempt that got furthest. */
+  const probes = ref<Probes>({ sent: 0, answered: 0, received: 0 })
   const failed = ref(false)
 
   let disposed = false
@@ -64,13 +67,33 @@ export function useTableConnection(link: TableLink, { name, reveal = false }: Co
     const releaseMedia = () => media?.getTracks().forEach((track) => track.stop())
     if (disposed) return releaseMedia()
 
+    const attempts: RTCPeerConnection[] = []
+    const readProbes = async () => {
+      for (const attempt of attempts) {
+        const entries: { type: string }[] = []
+        try {
+          ;(await attempt.getStats()).forEach((entry: { type: string }) => entries.push(entry))
+        } catch {
+          continue // Closed in the meantime.
+        }
+        const found = countProbes(entries)
+        const progress = ({ sent, answered, received }: Probes) =>
+          (answered + received) * 1000 + sent
+        if (progress(found) > progress(probes.value)) probes.value = found
+      }
+    }
+
     const room = joinRoom(
       {
         appId: APP_ID,
         password: link.secret,
         rtcConfig: { iceServers: [] },
         rtcPolyfill: observedConnection({
-          onAddress: (side, kind) => addresses[side].add(kind),
+          onAddress: (side, { network }) => networks[side].add(network),
+          onOpen: (connection) => {
+            attempts.push(connection)
+            if (attempts.length > WATCHED_CONNECTIONS) attempts.shift()
+          },
           onFailed: () => fail('No direct path found'),
         }),
         relayConfig: { warnOnRelayFailure: false },
@@ -100,6 +123,7 @@ export function useTableConnection(link: TableLink, { name, reveal = false }: Co
         total: sockets.length,
       }
 
+      void readProbes()
       const peers = Object.values(room.getPeers())
       await Promise.all(
         [...devices.values()].map(async (device) => {
@@ -177,8 +201,9 @@ export function useTableConnection(link: TableLink, { name, reveal = false }: Co
     taps,
     relays,
     log,
-    addresses,
-    failed,
+    networks,
+    probes,
+    obstacle: computed(() => (failed.value ? findObstacle(networks.own, networks.other) : null)),
     tap: () => {
       taps.value += 1
       publish()
