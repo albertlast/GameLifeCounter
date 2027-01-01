@@ -480,6 +480,7 @@ const press = (event: PointerEvent, kind: Wave['kind']) => {
   border-radius: 999px;
   font-weight: 600;
   letter-spacing: 0.04em;
+  white-space: nowrap;
   pointer-events: auto;
 }
 
@@ -810,7 +811,7 @@ const press = (event: PointerEvent, kind: Wave['kind']) => {
   }
 
   [data-stacked='true'] .name {
-    max-width: 32cqw;
+    max-width: max(32cqw, min(100cqw - 24px, 110px));
   }
 
   [data-stacked='true'] .delta {
@@ -838,6 +839,53 @@ const press = (event: PointerEvent, kind: Wave['kind']) => {
     right: 0;
     bottom: calc(100cqh - 16px);
     transform: translateY(100%);
+  }
+}
+
+/*
+  The other players beside one's own seat can get smaller still. They keep
+  their life buttons, while counters are only shown, not changed: that is what
+  the owner's device and the whole table are for.
+*/
+@container (max-height: 180px) and (max-width: 170px) {
+  [data-own-seat='true'] .chip__step,
+  [data-own-seat='true'] .panel[data-status='out'] .chips {
+    display: none;
+  }
+
+  [data-own-seat='true'] .name {
+    max-width: calc(100cqw - 24px);
+  }
+
+  [data-own-seat='true'] .spare {
+    right: auto;
+    bottom: 0;
+    left: 50%;
+    padding: 0.1em 0.8em;
+    transform: translateX(-50%);
+  }
+}
+
+@container (max-height: 90px) and (min-width: 171px) and (max-width: 479.98px) {
+  [data-own-seat='true'] .chip__step,
+  [data-own-seat='true'] .panel[data-status='out'] .chips {
+    display: none;
+  }
+
+  [data-own-seat='true'] .extras {
+    inset: 6px 44px auto auto;
+  }
+
+  [data-own-seat='true'] .chips {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  [data-own-seat='true'] .spare {
+    bottom: auto;
+    top: 0;
+    padding: 0.1em 0.8em;
+    transform: none;
   }
 }
 </style>

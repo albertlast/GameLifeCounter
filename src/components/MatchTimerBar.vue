@@ -1,14 +1,22 @@
 <script setup lang="ts">
 import AppIcon from './AppIcon.vue'
 import { useMatchTimer } from '../composables/useMatchTimer'
+import { useGameStore } from '../game/inject'
 
+/** `low` moves it to the bottom edge, where the top is taken. */
+defineProps<{ low?: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
-const timer = useMatchTimer()
+const timer = useMatchTimer(undefined, useGameStore().timer)
 </script>
 
 <template>
-  <div class="timer" role="timer" :aria-label="`Match time ${timer.label.value}`">
+  <div
+    class="timer"
+    :data-low="low ? 'true' : undefined"
+    role="timer"
+    :aria-label="`Match time ${timer.label.value}`"
+  >
     <button
       class="timer__button"
       type="button"
@@ -43,6 +51,11 @@ const timer = useMatchTimer()
   box-shadow: var(--chrome-shadow);
   color: var(--chrome-fg);
   transform: translateX(-50%);
+}
+
+.timer[data-low='true'] {
+  top: auto;
+  bottom: calc(14px + var(--safe-bottom));
 }
 
 .timer__value {

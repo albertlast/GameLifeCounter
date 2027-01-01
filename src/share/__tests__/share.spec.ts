@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createTableLink, parseHash, toHash } from '../link'
+import { LINK_TEST_HASH, TABLE_HASH, createTableLink, parseHash, toHash } from '../link'
 import {
   countProbes,
   findObstacle,
@@ -8,23 +8,25 @@ import {
   requestLocalAddress,
 } from '../address'
 import { deviceName } from '../deviceName'
+import { askForNetworkAccess, routerAddress } from '../networkAccess'
 import { routeOf } from '../route'
 
 describe('table links', () => {
   it('survive the trip through the address bar', () => {
     const link = createTableLink()
-    expect(parseHash(toHash(link))).toEqual(link)
+    expect(parseHash(TABLE_HASH, toHash(TABLE_HASH, link))).toEqual(link)
+    expect(parseHash(LINK_TEST_HASH, toHash(TABLE_HASH, link))).toBeNull()
   })
 
   it('are different every time', () => {
-    const links = Array.from({ length: 50 }, () => toHash(createTableLink()))
+    const links = Array.from({ length: 50 }, () => toHash(TABLE_HASH, createTableLink()))
     expect(new Set(links).size).toBe(50)
   })
 
   it('reject anything malformed', () => {
-    const hash = toHash(createTableLink())
-    for (const bad of ['', '#link-test', hash.slice(0, -1), `${hash}x`, hash.replace('.', '-')]) {
-      expect(parseHash(bad), bad).toBeNull()
+    const hash = toHash(TABLE_HASH, createTableLink())
+    for (const bad of ['', TABLE_HASH, hash.slice(0, -1), `${hash}x`, hash.replace('.', '-')]) {
+      expect(parseHash(TABLE_HASH, bad), bad).toBeNull()
     }
   })
 })
@@ -118,6 +120,33 @@ describe('countProbes', () => {
         { type: 'transport', requestsSent: 99 },
       ]),
     ).toEqual({ sent: 7, answered: 1, received: 2 })
+  })
+})
+
+describe('routerAddress', () => {
+  it('guesses the router from the first home network', () => {
+    expect(routerAddress(['hidden', 'IPv6', '192.168.178.x'])).toBe('http://192.168.178.1/')
+    expect(routerAddress(['10.0.0.x'])).toBe('http://10.0.0.1/')
+  })
+
+  it('does not make one up when the network is unknown', () => {
+    expect(routerAddress(['hidden', 'IPv6'])).toBeNull()
+  })
+})
+
+describe('askForNetworkAccess', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('reports whether the network answered', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new TypeError())
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(askForNetworkAccess('http://192.168.0.1/')).resolves.toBe(true)
+    await expect(askForNetworkAccess('http://192.168.0.1/')).resolves.toBe(false)
+    expect(fetch).toHaveBeenCalledWith(
+      'http://192.168.0.1/',
+      expect.objectContaining({ mode: 'no-cors', targetAddressSpace: 'local' }),
+    )
   })
 })
 

@@ -1,4 +1,5 @@
 import { computed, reactive, readonly } from 'vue'
+import type { SharedGame, SharedRoll, TimerState } from './shared'
 import type { CounterKind, GameState, Player } from './types'
 import { MAX_PLAYERS } from './types'
 import { DEFAULT_PRESET_ID, findPreset } from './presets'
@@ -115,7 +116,23 @@ function loadState(): GameState {
 export function createGameStore(initial?: Partial<GameState>) {
   const state = reactive<GameState>(initial ? sanitizeState(initial) : loadState())
 
-  const persist = () => writeJson(STORAGE_KEY, state)
+  /** What belongs to the running match only and starts over with the page. */
+  const match = reactive<Pick<SharedGame, 'round' | 'firstPlayerId' | 'timer' | 'roll'>>({
+    round: 0,
+    firstPlayerId: null,
+    timer: { running: false, elapsed: 0, since: 0 },
+    roll: null,
+  })
+
+  /** This device's own game, put aside while it shows somebody else's. */
+  let ownGame: GameState | null = null
+
+  const persist = () =>
+    writeJson(
+      STORAGE_KEY,
+      // Theme and vibration belong to the device, whoever's game it shows.
+      ownGame ? { ...ownGame, themeId: state.themeId, haptics: state.haptics } : state,
+    )
 
   const preset = computed(() => findPreset(state.presetId))
   const activePlayers = computed(() => state.players.slice(0, state.playerCount))
@@ -209,6 +226,8 @@ export function createGameStore(initial?: Partial<GameState>) {
       player.counters.energy = 0
       player.spared = false
     })
+    match.round += 1
+    match.firstPlayerId = null
     persist()
   }
 
@@ -251,8 +270,80 @@ export function createGameStore(initial?: Partial<GameState>) {
     return seats[index]?.id ?? 0
   }
 
+  const setFirstPlayer = (id: number | null) => {
+    match.firstPlayerId = id
+  }
+
+  const setRoll = (roll: SharedRoll) => {
+    match.roll = roll
+  }
+
+  const timer = computed<TimerState>({
+    get: () => match.timer,
+    set: (value) => {
+      match.timer = value
+    },
+  })
+
+  /** A plain copy of everything a shared table has in common. */
+  const shared = (): SharedGame => ({
+    round: match.round,
+    presetId: state.presetId,
+    startingLife: state.startingLife,
+    playerCount: state.playerCount,
+    layoutId: state.layoutId,
+    firstPlayerId: match.firstPlayerId,
+    timer: {
+      running: match.timer.running,
+      elapsed: match.timer.elapsed,
+      since: match.timer.since,
+    },
+    roll: match.roll && { id: match.roll.id, sides: match.roll.sides, value: match.roll.value },
+    players: state.players.map((player) => ({
+      name: player.name,
+      hue: player.hue,
+      life: player.life,
+      counters: { poison: player.counters.poison, energy: player.counters.energy },
+      spared: player.spared ?? false,
+    })),
+  })
+
+  const applyShared = (game: SharedGame) => {
+    const { players, round, firstPlayerId, timer, roll, ...settings } = game
+    Object.assign(state, settings)
+    Object.assign(match, { round, firstPlayerId, timer, roll })
+    players.forEach((player, index) => {
+      const own = state.players[index]
+      if (!own) return
+      const { counters, ...rest } = player
+      Object.assign(own, rest)
+      Object.assign(own.counters, counters)
+    })
+    persist()
+  }
+
+  /** Puts the own game aside, to be picked up again with `resumeOwnGame`. */
+  const suspendOwnGame = () => {
+    ownGame ??= JSON.parse(JSON.stringify(state)) as GameState
+  }
+
+  const resumeOwnGame = () => {
+    if (!ownGame) return
+    const { themeId, haptics } = state
+    Object.assign(state, sanitizeState({ ...ownGame, themeId, haptics }))
+    Object.assign(match, {
+      firstPlayerId: null,
+      timer: { running: false, elapsed: 0, since: 0 },
+      roll: null,
+    })
+    ownGame = null
+    persist()
+  }
+
   return {
     state: readonly(state),
+    match: readonly(match),
+    timer,
     preset,
     activePlayers,
     layout,
@@ -276,6 +367,12 @@ export function createGameStore(initial?: Partial<GameState>) {
     setLayout,
     resetColors,
     randomFirstPlayer,
+    setFirstPlayer,
+    setRoll,
+    shared,
+    applyShared,
+    suspendOwnGame,
+    resumeOwnGame,
     persist,
   }
 }

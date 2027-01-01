@@ -60,6 +60,7 @@ describe('ControlHub', () => {
       'Match timer',
       'Random first player',
       'New game',
+      'Share table',
     ])
   })
 
@@ -68,7 +69,7 @@ describe('ControlHub', () => {
     const angles = wrapper.findAll('.hub__action').map((action) => action.attributes('style') ?? '')
 
     expect(angles[0]).toContain('--angle: -90deg')
-    expect(angles[1]).toContain('--angle: -18deg')
+    expect(angles[1]).toContain('--angle: -30deg')
   })
 
   it('emits the chosen action and collapses again', async () => {

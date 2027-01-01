@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, reactive, ref } from 'vue'
 import { getRelaySockets, joinRoom } from 'trystero'
+import type { DataPayload } from 'trystero'
 import { countProbes, findObstacle, observedConnection, requestLocalAddress } from './address'
 import { readRoute } from './route'
 import type { Probes } from './address'
@@ -10,6 +11,8 @@ const APP_ID = 'albertlast.github.io/GameLifeCounter'
 const POLL_INTERVAL = 2000
 const LOG_LENGTH = 30
 const WATCHED_CONNECTIONS = 6
+/** How long a device that was asleep may take to find the others by itself. */
+const WAKE_UP_TIME = 6000
 
 export interface Device {
   id: string
@@ -29,6 +32,9 @@ export interface ConnectionOptions {
   name: string
   /** Ask for the real local address first, see `requestLocalAddress`. */
   reveal?: boolean
+  /** Somebody new is there and can be sent to. */
+  onDevice?: (id: string) => void
+  onMessage?: (message: unknown) => void
 }
 
 /**
@@ -38,7 +44,10 @@ export interface ConnectionOptions {
  * encrypted handshake. The connection itself is limited to the local network:
  * without STUN or TURN servers a browser only offers its local addresses.
  */
-export function useTableConnection(link: TableLink, { name, reveal = false }: ConnectionOptions) {
+export function useTableConnection(
+  link: TableLink,
+  { name, reveal = false, onDevice, onMessage }: ConnectionOptions,
+) {
   const startedAt = Date.now()
   const devices = reactive(new Map<string, Device>())
   const taps = ref(0)
@@ -50,8 +59,9 @@ export function useTableConnection(link: TableLink, { name, reveal = false }: Co
   const failed = ref(false)
 
   let disposed = false
-  let leave = () => {}
+  let leave: () => Promise<void> | void = () => {}
   let publish = () => {}
+  let send: (message: unknown, to?: string) => void = () => {}
 
   const note = (text: string) => {
     const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)
@@ -86,6 +96,8 @@ export function useTableConnection(link: TableLink, { name, reveal = false }: Co
     const room = joinRoom(
       {
         appId: APP_ID,
+        // Two tabs of one browser are two devices to us: a TV and a seat, say.
+        identity: 'none',
         password: link.secret,
         rtcConfig: { iceServers: [] },
         rtcPolyfill: observedConnection({
@@ -105,6 +117,13 @@ export function useTableConnection(link: TableLink, { name, reveal = false }: Co
     // the same moment cannot overwrite each other.
     const presence = room.makeUserState<Presence>('presence', { name, taps: 0 })
     publish = () => void presence.set({ name, taps: taps.value })
+
+    const channel = room.makeAction<DataPayload>('table')
+    send = (message, to) => {
+      if (!devices.size) return
+      // A device that left in this very moment is no reason to complain.
+      channel.send(message as DataPayload, to ? { target: to } : undefined).catch(() => {})
+    }
 
     const read = () => {
       const known = presence.getAll()
@@ -144,6 +163,7 @@ export function useTableConnection(link: TableLink, { name, reveal = false }: Co
           note(`${devices.get(userId)?.name} connected`)
           failed.value = false
           releaseMedia()
+          onDevice?.(userId)
           void poll()
         },
         { replay: true },
@@ -153,6 +173,7 @@ export function useTableConnection(link: TableLink, { name, reveal = false }: Co
         devices.delete(userId)
       }),
       presence.onChange(read),
+      channel.onMessage((message) => onMessage?.(message)),
       room.onError(({ code }) =>
         code === 'peer-connect-failed' ? fail(`Error: ${code}`) : note(`Error: ${code}`),
       ),
@@ -166,7 +187,8 @@ export function useTableConnection(link: TableLink, { name, reveal = false }: Co
       clearInterval(timer)
       stops.forEach((stop) => stop())
       releaseMedia()
-      void room.leave()
+      devices.clear()
+      return room.leave()
     }
   }
 
@@ -186,13 +208,31 @@ export function useTableConnection(link: TableLink, { name, reveal = false }: Co
     connect(null)
   }
 
-  const onVisibility = () => note(document.hidden ? 'Page hidden' : 'Page visible again')
+  let wakeUp: ReturnType<typeof setTimeout> | undefined
+  let wasConnected = false
+  const onVisibility = () => {
+    note(document.hidden ? 'Page hidden' : 'Page visible again')
+    clearTimeout(wakeUp)
+    if (document.hidden) {
+      wasConnected = devices.size > 0
+    } else if (wasConnected) {
+      // Phones cut connections while they are locked. If nobody is back after
+      // a moment, start over instead of waiting for the old ones to time out.
+      wakeUp = setTimeout(async () => {
+        if (devices.size || disposed) return
+        note('Connecting again')
+        await leave()
+        connect(null)
+      }, WAKE_UP_TIME)
+    }
+  }
   document.addEventListener('visibilitychange', onVisibility)
 
   onScopeDispose(() => {
     disposed = true
+    clearTimeout(wakeUp)
     document.removeEventListener('visibilitychange', onVisibility)
-    leave()
+    void leave()
   })
 
   return {
@@ -201,6 +241,7 @@ export function useTableConnection(link: TableLink, { name, reveal = false }: Co
     taps,
     relays,
     log,
+    send: (message: unknown, to?: string) => send(message, to),
     networks,
     probes,
     obstacle: computed(() => (failed.value ? findObstacle(networks.own, networks.other) : null)),

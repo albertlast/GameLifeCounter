@@ -4,16 +4,24 @@ import PlayerSeat from './PlayerSeat.vue'
 import PlayerPanel from './PlayerPanel.vue'
 import { useGameStore } from '../game/inject'
 import { buzz } from '../composables/useHaptics'
-import type { CounterKind } from '../game/types'
+import type { CounterKind, SeatLayout } from '../game/types'
 
-defineProps<{ firstPlayerId?: number | null }>()
+const { layout } = defineProps<{
+  firstPlayerId?: number | null
+  /** Overrides the table layout on this device only. */
+  layout?: SeatLayout
+}>()
 
 const game = useGameStore()
+
+const seating = computed(() => layout ?? game.layout.value)
+/** All upright, which lets short seats use their corners. */
+const upright = computed(() => layout !== undefined || game.state.layoutId === 'stacked')
 
 /** Pairs each active player with the seat the current layout gives them. */
 const seats = computed(() =>
   game.activePlayers.value.flatMap((player, index) => {
-    const placement = game.layout.value.seats[index]
+    const placement = seating.value.seats[index]
     return placement ? [{ player, placement }] : []
   }),
 )
@@ -29,10 +37,11 @@ const onCounter = (playerId: number, kind: CounterKind, delta: number) =>
 <template>
   <div
     class="stage"
-    :data-stacked="game.state.layoutId === 'stacked' ? 'true' : undefined"
+    :data-stacked="upright ? 'true' : undefined"
+    :data-own-seat="layout ? 'true' : undefined"
     :style="{
-      gridTemplateColumns: `repeat(${game.layout.value.columns}, 1fr)`,
-      gridTemplateRows: `repeat(${game.layout.value.rows}, 1fr)`,
+      gridTemplateColumns: `repeat(${seating.columns}, 1fr)`,
+      gridTemplateRows: `repeat(${seating.rows}, 1fr)`,
     }"
   >
     <PlayerSeat v-for="{ player, placement } in seats" :key="player.id" :placement="placement">

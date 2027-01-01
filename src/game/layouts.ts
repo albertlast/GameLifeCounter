@@ -220,6 +220,46 @@ function specFor(playerCount: PlayerCount, layoutId: LayoutId): LayoutSpec {
   }
 }
 
+/**
+ * `My seat`: one player's panel large, the others small beside it and all of
+ * them upright, for a device only its owner looks at. Takes the seats in
+ * player order like every other layout.
+ */
+export function ownSeatLayout(playerCount: number, seat: number, landscape: boolean): SeatLayout {
+  const others = clampPlayerCount(playerCount) - 1
+
+  if (landscape) {
+    const own: SeatSpec = { row: 1, column: 2, rowSpan: others, columnSpan: 2, rotation: 0 }
+    const column = Array.from({ length: others }, (_, index): SeatSpec => ({
+      row: index + 1,
+      column: 1,
+      rotation: 0,
+    }))
+    column.splice(seat, 0, own)
+    return { columns: 3, rows: others, seats: column.map(toPlacement) }
+  }
+
+  // Up to three side by side; six columns divide evenly by one, two and three.
+  const perRow = others === 4 ? [2, 2] : others === 5 ? [3, 2] : [others]
+  const small = perRow.flatMap((count, rowIndex) =>
+    Array.from({ length: count }, (_, index): SeatSpec => ({
+      row: rowIndex + 1,
+      column: (index * 6) / count + 1,
+      columnSpan: 6 / count,
+      rotation: 0,
+    })),
+  )
+  const rows = perRow.length + 3
+  small.splice(seat, 0, {
+    row: perRow.length + 1,
+    column: 1,
+    rowSpan: 3,
+    columnSpan: 6,
+    rotation: 0,
+  })
+  return { columns: 6, rows, seats: small.map(toPlacement) }
+}
+
 export function clampPlayerCount(count: number): PlayerCount {
   if (!Number.isFinite(count)) return MIN_PLAYERS
   return Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.round(count))) as PlayerCount

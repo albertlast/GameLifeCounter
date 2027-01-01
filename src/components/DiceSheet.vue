@@ -1,20 +1,29 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import OverlaySheet from './OverlaySheet.vue'
-import { DICE_SIDES, useDice } from '../composables/useDice'
+import { DICE_SIDES, dieLabel, resultLabelOf, useDice } from '../composables/useDice'
+import { useGameStore } from '../game/inject'
+import { randomText } from '../share/link'
 
 const emit = defineEmits<{ (e: 'close'): void }>()
 
 const dice = useDice()
+const game = useGameStore()
 
-const dieLabel = (sides: number) => (sides === 2 ? 'Coin' : `d${sides}`)
+let ownRoll = ''
+const roll = (sides: number) => {
+  ownRoll = randomText(12)
+  game.setRoll({ id: ownRoll, ...dice.roll(sides) })
+}
 
-const resultLabel = computed(() => {
-  const roll = dice.last.value
-  if (!roll) return '—'
-  if (roll.sides === 2) return roll.value === 1 ? 'Heads' : 'Tails'
-  return roll.value.toString()
-})
+watch(
+  () => game.match.roll,
+  (rolled) => {
+    if (rolled && rolled.id !== ownRoll) dice.show({ sides: rolled.sides, value: rolled.value })
+  },
+)
+
+const resultLabel = computed(() => (dice.last.value ? resultLabelOf(dice.last.value) : '—'))
 
 const resultHint = computed(() => {
   const roll = dice.last.value
@@ -35,7 +44,7 @@ const resultHint = computed(() => {
         :key="sides"
         class="die"
         type="button"
-        @click="dice.roll(sides)"
+        @click="roll(sides)"
       >
         {{ dieLabel(sides) }}
       </button>
