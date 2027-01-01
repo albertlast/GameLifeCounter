@@ -7,6 +7,7 @@ import {
   layoutsForPlayers,
   seatLayout,
   supportsPlayerCount,
+  ownSeatLayout,
 } from '../layouts'
 import { MAX_PLAYERS, MIN_PLAYERS } from '../types'
 
@@ -202,4 +203,37 @@ describe('table layouts', () => {
       expect(layout.seats.every((seat) => seat.rotation === 0)).toBe(true)
     }
   })
+})
+
+describe('ownSeatLayout', () => {
+  const area = (gridArea: string) => {
+    const [top, left, bottom, right] = gridArea.split(' / ').map(Number)
+    return { top, left, bottom, right, size: (bottom - top) * (right - left) }
+  }
+
+  for (const landscape of [false, true]) {
+    for (const count of [2, 3, 4, 5, 6]) {
+      it(`fills the screen for ${count} players, ${landscape ? 'landscape' : 'portrait'}`, () => {
+        for (let seat = 0; seat < count; seat++) {
+          const layout = ownSeatLayout(count, seat, landscape)
+          const areas = layout.seats.map(({ gridArea }) => area(gridArea))
+
+          expect(layout.seats).toHaveLength(count)
+          expect(layout.seats.every(({ rotation }) => rotation === 0)).toBe(true)
+          // No gaps and no overlaps: every cell belongs to exactly one seat.
+          const cells = areas.flatMap(({ top, left, bottom, right }) => {
+            const own: string[] = []
+            for (let row = top; row < bottom; row++) {
+              for (let column = left; column < right; column++) own.push(`${row}/${column}`)
+            }
+            return own
+          })
+          expect(new Set(cells).size).toBe(cells.length)
+          expect(cells).toHaveLength(layout.rows * layout.columns)
+          // The own seat is the large one.
+          expect(Math.max(...areas.map(({ size }) => size))).toBe(areas[seat].size)
+        }
+      })
+    }
+  }
 })

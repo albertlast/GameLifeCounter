@@ -119,3 +119,22 @@ export async function requestLocalAddress(): Promise<MediaStream> {
     throw error
   }
 }
+
+const REVEAL_KEY = 'glc.reveal-address'
+
+/**
+ * Starts over with `requestLocalAddress`. That takes a reload: the other device
+ * remembers this one for a while after a failed attempt, and only a fresh page
+ * shows up as somebody new.
+ */
+export function retryWithLocalAddress(): void {
+  sessionStorage.setItem(REVEAL_KEY, '1')
+  location.reload()
+}
+
+/** Whether this page was loaded by `retryWithLocalAddress`; true only once. */
+export function wantsLocalAddress(): boolean {
+  const wanted = sessionStorage.getItem(REVEAL_KEY) !== null
+  sessionStorage.removeItem(REVEAL_KEY)
+  return wanted
+}

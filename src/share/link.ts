@@ -9,13 +9,14 @@ export interface TableLink {
 }
 
 export const LINK_TEST_HASH = '#link-test'
+export const TABLE_HASH = '#table'
 
 /** Without 0/o, 1/l/i, so a link can also be typed. */
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 const ROOM_LENGTH = 8
 const SECRET_LENGTH = 20
 
-function randomText(length: number): string {
+export function randomText(length: number): string {
   let text = ''
   while (text.length < length) {
     for (const byte of crypto.getRandomValues(new Uint8Array(length))) {
@@ -33,9 +34,11 @@ export const createTableLink = (): TableLink => ({
   secret: randomText(SECRET_LENGTH),
 })
 
-export const toHash = (link: TableLink): string => `${LINK_TEST_HASH}=${link.room}.${link.secret}`
+export const toHash = (page: string, link: TableLink): string =>
+  `${page}=${link.room}.${link.secret}`
 
-export function parseHash(hash: string): TableLink | null {
-  const match = hash.match(/^#link-test=([a-z2-9]{8})\.([a-z2-9]{20})$/)
+export function parseHash(page: string, hash: string): TableLink | null {
+  if (!hash.startsWith(`${page}=`)) return null
+  const match = hash.slice(page.length + 1).match(/^([a-z2-9]{8})\.([a-z2-9]{20})$/)
   return match ? { room: match[1]!, secret: match[2]! } : null
 }

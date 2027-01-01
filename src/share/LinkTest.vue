@@ -1,57 +1,32 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { renderSVG } from 'uqr'
-import { createTableLink, parseHash, toHash } from './link'
+import { createTableLink, LINK_TEST_HASH, parseHash, toHash } from './link'
 import { deviceName } from './deviceName'
-import { askForNetworkAccess, findOwnNetworks, isAndroid, routerAddress } from './networkAccess'
+import NetworkHelp from './NetworkHelp.vue'
+import { wantsLocalAddress } from './address'
 import { useTableConnection } from './useTableConnection'
 
 /*
   Checks whether devices on the same network can reach each other at all,
   before the game itself is shared. Opened by address only (#link-test).
 */
-const invited = parseHash(location.hash)
+const invited = parseHash(LINK_TEST_HASH, location.hash)
 const link = invited ?? createTableLink()
 // Keep the table in the address, so a reload comes back to it.
-if (!invited) history.replaceState(null, '', toHash(link))
+if (!invited) history.replaceState(null, '', toHash(LINK_TEST_HASH, link))
 
-const url = `${location.origin}${location.pathname}${toHash(link)}`
+const url = `${location.origin}${location.pathname}${toHash(LINK_TEST_HASH, link)}`
 const code = renderSVG(url, { border: 2 })
 const host = location.hostname
 const unreachable = ['localhost', '127.0.0.1', '[::1]'].includes(host)
 
 const ownName = deviceName(navigator.userAgent, navigator.maxTouchPoints)
 
-// Starting over takes a reload: the other device remembers this one for a while
-// after a failed attempt, and only a fresh page shows up as somebody new.
-const REVEAL_KEY = 'glc.link-test.reveal'
-const reveal = sessionStorage.getItem(REVEAL_KEY) !== null
-sessionStorage.removeItem(REVEAL_KEY)
-const retryWithAddress = () => {
-  sessionStorage.setItem(REVEAL_KEY, '1')
-  location.reload()
-}
-
 const { devices, total, taps, relays, log, networks, probes, obstacle, tap } = useTableConnection(
   link,
-  { name: ownName, reveal },
+  { name: ownName, reveal: wantsLocalAddress() },
 )
-
-const android = isAndroid(navigator.userAgent)
-const ownNetworks = ref<string[]>([])
-const router = computed(() =>
-  routerAddress([...ownNetworks.value, ...networks.own, ...networks.other]),
-)
-onMounted(async () => {
-  if (android) ownNetworks.value = await findOwnNetworks()
-})
-const access = ref<'unknown' | 'asking' | 'failed'>('unknown')
-const allowNetwork = async () => {
-  access.value = 'asking'
-  const granted = router.value !== null && (await askForNetworkAccess(router.value))
-  if (granted) location.reload()
-  else access.value = 'failed'
-}
 
 const ROUTES = { local: 'local network', internet: 'via internet', unknown: 'checking…' }
 
@@ -101,46 +76,7 @@ const copyReport = async () => {
       computer instead.
     </p>
 
-    <section v-if="android && !devices.length" class="card">
-      <h2>Android may need your permission</h2>
-      <p>
-        Newer versions keep the browser away from other devices on your Wi-Fi until you allow it.
-      </p>
-      <button class="action" type="button" :disabled="access === 'asking'" @click="allowNetwork">
-        {{ access === 'asking' ? 'Waiting for your answer…' : 'Allow local network' }}
-      </button>
-      <p v-if="access === 'failed'" class="fallback">
-        That did not work.
-        <template v-if="router">
-          Open <a :href="router" target="_blank" rel="noopener">your router</a> in this browser and
-          allow access when asked, or go
-        </template>
-        <template v-else>Go</template>
-        to Settings → Apps → your browser → Permissions → Nearby devices. Then reload this page.
-      </p>
-    </section>
-
-    <section v-if="obstacle && !devices.length" class="card">
-      <h2>The devices see each other, but cannot connect</h2>
-      <p v-if="obstacle === 'apart'">
-        They are on different networks. Check that both use the same Wi-Fi, and that neither is on
-        mobile data, a guest network or a VPN.
-      </p>
-      <p v-else-if="obstacle === 'blocked'">
-        Something between them drops the connection. If one of them is an Android phone, tap “Allow
-        local network” there first. Otherwise it may be the Wi-Fi: guest networks usually keep
-        devices apart, and many routers have a setting for whether Wi-Fi devices may talk to each
-        other. A VPN or firewall app on one of the devices does the same.
-      </p>
-      <p v-else>
-        Your browser hides its local address, and this network does not pass the stand-in on. Allow
-        the microphone on <strong>one</strong> device, best in Chrome, Edge or Safari, and the
-        address becomes visible to the others at your table. Nothing is recorded or sent.
-      </p>
-      <button v-if="obstacle === 'hidden'" class="action" type="button" @click="retryWithAddress">
-        Allow and try again
-      </button>
-    </section>
+    <NetworkHelp v-if="!devices.length" :networks="networks" :obstacle="obstacle" />
 
     <section class="card invite">
       <!-- Generated here, from our own address. -->
@@ -282,18 +218,6 @@ pre {
   white-space: pre-wrap;
   user-select: text;
   -webkit-user-select: text;
-}
-
-.fallback {
-  margin-top: 12px;
-}
-
-.fallback a {
-  color: var(--accent);
-}
-
-.action:disabled {
-  opacity: 0.6;
 }
 
 .action {

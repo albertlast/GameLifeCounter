@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createTableLink, parseHash, toHash } from '../link'
+import { LINK_TEST_HASH, TABLE_HASH, createTableLink, parseHash, toHash } from '../link'
 import {
   countProbes,
   findObstacle,
@@ -14,18 +14,19 @@ import { routeOf } from '../route'
 describe('table links', () => {
   it('survive the trip through the address bar', () => {
     const link = createTableLink()
-    expect(parseHash(toHash(link))).toEqual(link)
+    expect(parseHash(TABLE_HASH, toHash(TABLE_HASH, link))).toEqual(link)
+    expect(parseHash(LINK_TEST_HASH, toHash(TABLE_HASH, link))).toBeNull()
   })
 
   it('are different every time', () => {
-    const links = Array.from({ length: 50 }, () => toHash(createTableLink()))
+    const links = Array.from({ length: 50 }, () => toHash(TABLE_HASH, createTableLink()))
     expect(new Set(links).size).toBe(50)
   })
 
   it('reject anything malformed', () => {
-    const hash = toHash(createTableLink())
-    for (const bad of ['', '#link-test', hash.slice(0, -1), `${hash}x`, hash.replace('.', '-')]) {
-      expect(parseHash(bad), bad).toBeNull()
+    const hash = toHash(TABLE_HASH, createTableLink())
+    for (const bad of ['', TABLE_HASH, hash.slice(0, -1), `${hash}x`, hash.replace('.', '-')]) {
+      expect(parseHash(TABLE_HASH, bad), bad).toBeNull()
     }
   })
 })

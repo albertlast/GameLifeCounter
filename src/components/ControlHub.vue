@@ -3,19 +3,26 @@ import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import type { IconName } from './AppIcon.vue'
 
-export type HubAction = 'reset' | 'dice' | 'timer' | 'starter' | 'settings'
+export type HubAction = 'reset' | 'dice' | 'timer' | 'starter' | 'settings' | 'share'
 
-const { stackedRows } = defineProps<{
+const { stackedRows, anchor, devices } = defineProps<{
   /** Number of seats when they are stacked in rows, one below the other. */
   stackedRows?: number
+  /** Where to sit instead of the middle, as CSS lengths. */
+  anchor?: { x: string; y: string }
+  /** Devices showing this table, this one included; none while not shared. */
+  devices?: number
 }>()
 
 const emit = defineEmits<{ (e: 'action', action: HubAction): void }>()
 
-/** With an odd number of rows the screen centre is the middle seat's total. */
-const stackedStyle = computed(() =>
-  stackedRows ? { '--rows': stackedRows, '--row-edge': Math.ceil(stackedRows / 2) } : undefined,
-)
+const position = computed(() => {
+  if (anchor) return { '--hub-x': anchor.x, '--hub-y': anchor.y }
+  // With an odd number of rows the screen centre is the middle seat's total.
+  return stackedRows
+    ? { '--rows': stackedRows, '--row-edge': Math.ceil(stackedRows / 2) }
+    : undefined
+})
 
 const open = ref(false)
 
@@ -25,6 +32,7 @@ const actions: { id: HubAction; icon: IconName; label: string }[] = [
   { id: 'timer', icon: 'timer', label: 'Match timer' },
   { id: 'starter', icon: 'shuffle', label: 'Random first player' },
   { id: 'reset', icon: 'refresh', label: 'New game' },
+  { id: 'share', icon: 'share', label: 'Share table' },
 ]
 
 const angleFor = (index: number) => (360 / actions.length) * index - 90
@@ -39,8 +47,8 @@ const run = (action: HubAction) => {
   <div
     class="hub"
     :data-open="open ? 'true' : 'false'"
-    :data-stacked="stackedRows ? 'true' : undefined"
-    :style="stackedStyle"
+    :data-stacked="stackedRows && !anchor ? 'true' : undefined"
+    :style="position"
   >
     <div v-if="open" class="hub__backdrop" @click="open = false" />
 
@@ -73,6 +81,9 @@ const run = (action: HubAction) => {
       @click="open = !open"
     >
       <AppIcon :name="open ? 'close' : 'menu'" />
+      <span v-if="devices && !open" class="hub__devices" :title="`${devices} devices`">
+        {{ devices }}
+      </span>
     </button>
   </div>
 </template>
@@ -149,6 +160,23 @@ const run = (action: HubAction) => {
   background: var(--accent);
   color: var(--accent-contrast);
   transform: rotate(90deg);
+}
+
+.hub__devices {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .hub__toggle:active {

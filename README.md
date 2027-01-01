@@ -42,6 +42,18 @@ A life counter for board and card games that runs entirely in the browser.
   between light and dark so it stays readable on every colour.
 - **Table tools.** Dice (coin, d4–d100), a match timer and a random
   first-player picker, all reachable from the hub in the middle of the table.
+- **Shared table.** _Share table_ in the hub shows a QR code; every device on the
+  same Wi-Fi that scans it shows the same game, and everybody can change
+  everything. Each device picks its own view: the whole table, or one seat with
+  the other players small beside it. Taps made at the same moment add up, and a
+  phone that was locked catches up on its own.
+
+  The game travels directly between the devices. Internet is only needed to
+  connect: the devices find each other through public
+  [Nostr](https://nostr.com) relays, which see an encrypted handshake. Recent
+  Android versions ask for access to the local network first. The address
+  `#link-test` opens a page that helps to find out why a connection fails.
+
 - **Installable and offline.** The app is a PWA and keeps its state in local
   storage, including the life totals and colours of the previous version.
 - **Screen options.** Fullscreen and, where the browser supports it, a wake
