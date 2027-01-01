@@ -10,6 +10,7 @@ import {
   seatLayout,
   supportsPlayerCount,
 } from './layouts'
+import { findWinner, isLethal, playerStatus } from './status'
 import { DEFAULT_THEME_ID, isThemeId } from '../theme/themes'
 import { STORAGE_KEY, clearLegacyState, readJson, readLegacyState, writeJson } from './storage'
 
@@ -46,6 +47,7 @@ function defaultState(): GameState {
     players: Array.from({ length: MAX_PLAYERS }, (_, index) =>
       defaultPlayer(index, preset.startingLife),
     ),
+    haptics: true,
   }
 }
 
@@ -66,6 +68,7 @@ export function sanitizeState(raw: Partial<GameState> | null): GameState {
     layoutId: supportsPlayerCount(storedLayout, playerCount) ? storedLayout : base.layoutId,
     playerCount,
     startingLife,
+    haptics: raw.haptics !== false,
     players: Array.from({ length: MAX_PLAYERS }, (_, index) => {
       const fallback = defaultPlayer(index, startingLife)
       const stored = storedPlayers[index] as Partial<Player> | undefined
@@ -82,6 +85,7 @@ export function sanitizeState(raw: Partial<GameState> | null): GameState {
           poison: Math.max(0, Math.round(toFiniteNumber(stored.counters?.poison, 0))),
           energy: Math.max(0, Math.round(toFiniteNumber(stored.counters?.energy, 0))),
         },
+        ...(stored.spared === true && { spared: true }),
       }
     }),
   }
@@ -119,13 +123,34 @@ export function createGameStore(initial?: Partial<GameState>) {
   const layout = computed(() => seatLayout(state.playerCount, state.layoutId))
   const counters = computed<CounterKind[]>(() => preset.value.counters)
 
+  const rules = computed(() => ({
+    startingLife: state.startingLife,
+    counters: counters.value,
+  }))
+  const winnerId = computed(() => findWinner(activePlayers.value, rules.value))
+  const statusOf = (player: Player) => playerStatus(player, rules.value)
+
   const playerAt = (id: number): Player | undefined =>
     state.players.find((player) => player.id === id)
+
+  /** Lets a player who should be out play on, until they are safe again. */
+  const sparePlayer = (id: number) => {
+    const player = playerAt(id)
+    if (!player || !isLethal(player, rules.value)) return
+    player.spared = true
+    persist()
+  }
+
+  /** The exception ends with the danger, so the next lethal hit counts. */
+  const settle = (player: Player) => {
+    if (player.spared && !isLethal(player, rules.value)) player.spared = false
+  }
 
   const adjustLife = (id: number, delta: number) => {
     const player = playerAt(id)
     if (!player || !Number.isFinite(delta)) return
     player.life = Math.round(player.life + delta)
+    settle(player)
     persist()
   }
 
@@ -133,6 +158,7 @@ export function createGameStore(initial?: Partial<GameState>) {
     const player = playerAt(id)
     if (!player || !Number.isFinite(life)) return
     player.life = Math.round(life)
+    settle(player)
     persist()
   }
 
@@ -140,6 +166,7 @@ export function createGameStore(initial?: Partial<GameState>) {
     const player = playerAt(id)
     if (!player || !Number.isFinite(delta)) return
     player.counters[kind] = Math.max(0, Math.round(player.counters[kind] + delta))
+    settle(player)
     persist()
   }
 
@@ -180,6 +207,7 @@ export function createGameStore(initial?: Partial<GameState>) {
       player.life = state.startingLife
       player.counters.poison = 0
       player.counters.energy = 0
+      player.spared = false
     })
     persist()
   }
@@ -189,6 +217,11 @@ export function createGameStore(initial?: Partial<GameState>) {
     state.presetId = next.id
     state.startingLife = next.startingLife
     resetGame()
+  }
+
+  const setHaptics = (enabled: boolean) => {
+    state.haptics = enabled
+    persist()
   }
 
   const setTheme = (themeId: string) => {
@@ -225,7 +258,10 @@ export function createGameStore(initial?: Partial<GameState>) {
     layout,
     tableLayout,
     counters,
+    winnerId,
+    statusOf,
     playerAt,
+    sparePlayer,
     adjustLife,
     setLife,
     adjustCounter,
@@ -235,6 +271,7 @@ export function createGameStore(initial?: Partial<GameState>) {
     setStartingLife,
     resetGame,
     applyPreset,
+    setHaptics,
     setTheme,
     setLayout,
     resetColors,

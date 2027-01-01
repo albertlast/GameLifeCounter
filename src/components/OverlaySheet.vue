@@ -111,6 +111,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 }
 
 .sheet__title {
+  font-family: var(--font-display);
   font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: -0.01em;

@@ -21,13 +21,13 @@ const rules: Rule[] = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => 
 describe('theme tokens', () => {
   /**
    * `var()` inside a custom property is substituted where the property is
-   * *declared*. A hue-dependent token declared on `:root` therefore resolves
-   * `--player-hue` to its fallback and paints every player the same colour, so
+   * *declared*. A colour-dependent token declared on `:root` therefore resolves
+   * `--player-*` to its fallback and paints every player the same colour, so
    * those declarations have to live on the panel that carries the hue.
    */
   it('declares every hue-dependent token on the panel itself', () => {
     const offenders = rules
-      .filter((rule) => rule.body.includes('var(--player-hue'))
+      .filter((rule) => rule.body.includes('var(--player-'))
       .filter((rule) => !rule.selector.includes('.panel'))
       .map((rule) => rule.selector)
 
@@ -39,12 +39,12 @@ describe('theme tokens', () => {
       const rule = rules.find((r) => r.selector === `[data-theme='${theme}'] .panel`)
       expect(rule, `${theme} panel tokens missing`).toBeDefined()
       expect(rule!.body).toContain('--panel-bg')
-      expect(rule!.body).toContain('var(--player-hue')
+      expect(rule!.body).toContain('var(--player-')
     }
   })
 
-  it('keeps a fallback hue on every var(--player-hue) reference', () => {
-    const references = css.match(/var\(--player-hue[^)]*\)/g) ?? []
+  it('keeps a fallback on every var(--player-*) reference', () => {
+    const references = css.match(/var\(--player-[^)]*\)/g) ?? []
 
     expect(references.length).toBeGreaterThan(0)
     expect(references.every((reference) => reference.includes(','))).toBe(true)

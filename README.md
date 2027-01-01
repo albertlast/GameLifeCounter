@@ -25,14 +25,21 @@ A life counter for board and card games that runs entirely in the browser.
   their life total upside down.
 
 - **Tap and hold.** A tap changes the life total by one step, holding a button
-  keeps applying the big step until you let go. Recent changes are summed up
-  and shown above the total ("-7") before fading away.
+  keeps applying the big step until you let go. Digits roll to the new total, a
+  light or dark wave runs out from your finger, and recent changes are summed
+  up above the total ("-7"), larger the harder the hit. Devices that can
+  vibrate do so briefly; the settings switch it off.
+- **Game states.** A player in the last quarter of their life (or close to ten
+  poison) gets a slow warning pulse. At zero life or ten poison the seat drains
+  of colour; gaining life brings it back, and _Play on_ overrules it for cards
+  that say so. The last player standing wins in their own colour.
 - **Game presets.** Standard (20), Commander (40 with poison), Energy (poison
   and energy counters), Duel 8000 (steps of 50) and a neutral board-game
   counter. The starting life total can be adjusted freely.
 - **Two themes.** _Pulse_ keeps the original edge-to-edge colour blocks with
   oversized numerals; _Arena_ puts floating player cards on a dark stage.
-- **Player identity.** Each seat has its own name and colour.
+- **Player identity.** Each seat has its own name and colour. Text switches
+  between light and dark so it stays readable on every colour.
 - **Table tools.** Dice (coin, d4–d100), a match timer and a random
   first-player picker, all reachable from the hub in the middle of the table.
 - **Installable and offline.** The app is a PWA and keeps its state in local

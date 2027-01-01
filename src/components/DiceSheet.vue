@@ -68,6 +68,7 @@ const resultHint = computed(() => {
 }
 
 .result__value {
+  font-family: var(--font-display);
   font-size: clamp(3rem, 18vw, 5rem);
   font-weight: 200;
   font-variant-numeric: tabular-nums;

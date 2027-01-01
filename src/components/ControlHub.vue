@@ -105,7 +105,7 @@ const run = (action: HubAction) => {
    Keep the limits in step with the container query in PlayerPanel. */
 @media (min-width: 480px) {
   .hub[data-stacked='true'] {
-    --hub-x: clamp(50%, calc(50% + (140px * var(--rows) - 100dvh) * 1000), 76%);
+    --hub-x: clamp(50%, calc(50% + (140px * var(--rows) - 100dvh) * 1000), 88%);
   }
 }
 
@@ -137,6 +137,8 @@ const run = (action: HubAction) => {
   width: 56px;
   height: 56px;
   margin: -28px 0 0 -28px;
+  /* Tighter than the sheets' shadow, which would reach the life totals. */
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.4);
   font-size: 1.4rem;
   transition:
     transform var(--dur) var(--ease),
@@ -174,6 +176,15 @@ const run = (action: HubAction) => {
 
 .hub__action:active {
   background: var(--chrome-raised);
+}
+
+/* On a portrait phone the rows are tight on both sides of that edge. */
+@media (max-width: 479.98px) {
+  .hub[data-stacked='true'] .hub__toggle {
+    width: 46px;
+    height: 46px;
+    margin: -23px 0 0 -23px;
+  }
 }
 
 @keyframes hub-fade {

@@ -46,6 +46,7 @@ const timer = useMatchTimer()
 }
 
 .timer__value {
+  font-family: var(--font-display);
   min-width: 4.6ch;
   font-size: 1.05rem;
   font-weight: 600;

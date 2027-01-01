@@ -149,6 +149,52 @@ describe('PlayerPanel', () => {
     )
   })
 
+  it('sends out a wave per change and never piles them up', async () => {
+    const wrapper = mountPanel()
+    const plus = wrapper.find('.zone--plus')
+
+    await plus.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.findAll('.wave--gain')).toHaveLength(1)
+
+    await wrapper.find('.wave').trigger('animationend')
+    expect(wrapper.find('.wave').exists()).toBe(false)
+
+    for (let i = 0; i < 10; i++) await plus.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.findAll('.wave')).toHaveLength(4)
+  })
+
+  it('grows the running change with its size', async () => {
+    const wrapper = mountPanel({ step: 1, bigStep: 10 })
+    const magnitude = () =>
+      wrapper.find<HTMLElement>('.panel').element.style.getPropertyValue('--magnitude')
+
+    await wrapper.find('.zone--minus').trigger('keydown', { key: 'Enter' })
+    expect(magnitude()).toBe('0.1')
+
+    for (let i = 0; i < 14; i++)
+      await wrapper.find('.zone--minus').trigger('keydown', { key: 'Enter' })
+    expect(magnitude()).toBe('1')
+  })
+
+  it('marks a player who is out and lets the table overrule it', async () => {
+    const wrapper = mountPanel({ status: 'out' })
+
+    expect(wrapper.find('.panel').attributes('data-status')).toBe('out')
+    expect(wrapper.find('.panel').attributes('aria-label')).toBe('Ada: 20 life, out')
+    expect(wrapper.find('.fallen').exists()).toBe(true)
+
+    await wrapper.find('.spare').trigger('click')
+    expect(wrapper.emitted('spare')).toHaveLength(1)
+  })
+
+  it('celebrates the winner', () => {
+    expect(mountPanel().find('.rays').exists()).toBe(false)
+
+    const wrapper = mountPanel({ isWinner: true })
+    expect(wrapper.find('.rays').exists()).toBe(true)
+    expect(wrapper.find('.panel').attributes('aria-label')).toBe('Ada: 20 life, winner')
+  })
+
   it('clears a stale delta when a new game resets the life total', async () => {
     const player = makePlayer({ life: 20 })
     const wrapper = mountPanel({ player })

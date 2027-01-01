@@ -29,6 +29,46 @@ describe('game store defaults', () => {
   })
 })
 
+describe('sparing a player', () => {
+  it('lasts until they are safe again, so the next lethal hit counts', () => {
+    const game = createGameStore()
+    const status = () => game.statusOf(game.playerAt(0)!)
+
+    game.sparePlayer(0)
+    expect(game.playerAt(0)?.spared).toBeFalsy()
+
+    game.setLife(0, 0)
+    expect(status()).toBe('out')
+    game.sparePlayer(0)
+    game.adjustLife(0, -1)
+    expect(status()).toBe('low')
+
+    game.adjustLife(0, 5)
+    game.adjustLife(0, -5)
+    expect(status()).toBe('out')
+  })
+
+  it('survives a reload and ends with the game', () => {
+    const game = createGameStore()
+    game.setLife(0, 0)
+    game.sparePlayer(0)
+    expect(createGameStore().playerAt(0)?.spared).toBe(true)
+
+    game.resetGame()
+    expect(game.playerAt(0)?.spared).toBe(false)
+  })
+})
+
+describe('vibration', () => {
+  it('is on by default and remembers being switched off', () => {
+    const game = createGameStore()
+    expect(game.state.haptics).toBe(true)
+
+    game.setHaptics(false)
+    expect(createGameStore().state.haptics).toBe(false)
+  })
+})
+
 describe('life and counters', () => {
   it('adds and removes life, including below zero', () => {
     const game = createGameStore()
