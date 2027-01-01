@@ -8,6 +8,7 @@ import {
   requestLocalAddress,
 } from '../address'
 import { deviceName } from '../deviceName'
+import { askForNetworkAccess, routerAddress } from '../networkAccess'
 import { routeOf } from '../route'
 
 describe('table links', () => {
@@ -118,6 +119,33 @@ describe('countProbes', () => {
         { type: 'transport', requestsSent: 99 },
       ]),
     ).toEqual({ sent: 7, answered: 1, received: 2 })
+  })
+})
+
+describe('routerAddress', () => {
+  it('guesses the router from the first home network', () => {
+    expect(routerAddress(['hidden', 'IPv6', '192.168.178.x'])).toBe('http://192.168.178.1/')
+    expect(routerAddress(['10.0.0.x'])).toBe('http://10.0.0.1/')
+  })
+
+  it('does not make one up when the network is unknown', () => {
+    expect(routerAddress(['hidden', 'IPv6'])).toBeNull()
+  })
+})
+
+describe('askForNetworkAccess', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('reports whether the network answered', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new TypeError())
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(askForNetworkAccess('http://192.168.0.1/')).resolves.toBe(true)
+    await expect(askForNetworkAccess('http://192.168.0.1/')).resolves.toBe(false)
+    expect(fetch).toHaveBeenCalledWith(
+      'http://192.168.0.1/',
+      expect.objectContaining({ mode: 'no-cors', targetAddressSpace: 'local' }),
+    )
   })
 })
 
