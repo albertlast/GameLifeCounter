@@ -98,7 +98,7 @@
   --stage-pad: 10px;
   --stage-gap: 10px;
   --panel-radius: var(--radius-lg);
-  --panel-pad: clamp(8px, 2.5%, 22px);
+  --panel-pad: clamp(4px, min(2.5cqw, 4cqh), 22px);
   --panel-fg: #eef2ff;
   --life-weight: 300;
   --life-letter-spacing: -0.05em;

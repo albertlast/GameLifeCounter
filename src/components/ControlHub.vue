@@ -1,11 +1,21 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import type { IconName } from './AppIcon.vue'
 
 export type HubAction = 'reset' | 'dice' | 'timer' | 'starter' | 'settings'
 
+const { stackedRows } = defineProps<{
+  /** Number of seats when they are stacked in rows, one below the other. */
+  stackedRows?: number
+}>()
+
 const emit = defineEmits<{ (e: 'action', action: HubAction): void }>()
+
+/** With an odd number of rows the screen centre is the middle seat's total. */
+const stackedStyle = computed(() =>
+  stackedRows ? { '--rows': stackedRows, '--row-edge': Math.ceil(stackedRows / 2) } : undefined,
+)
 
 const open = ref(false)
 
@@ -26,7 +36,12 @@ const run = (action: HubAction) => {
 </script>
 
 <template>
-  <div class="hub" :data-open="open ? 'true' : 'false'">
+  <div
+    class="hub"
+    :data-open="open ? 'true' : 'false'"
+    :data-stacked="stackedRows ? 'true' : undefined"
+    :style="stackedStyle"
+  >
     <div v-if="open" class="hub__backdrop" @click="open = false" />
 
     <!-- `inert` rather than `aria-hidden`: the ring keeps focus after an action
@@ -70,10 +85,28 @@ const run = (action: HubAction) => {
   the controls themselves.
 */
 .hub {
+  --hub-x: 50%;
+  --hub-y: 50%;
+
   position: fixed;
   inset: 0;
   z-index: 30;
   pointer-events: none;
+}
+
+/* Stacked seats: sit on the edge between two rows instead of on a life total.
+   The clamp keeps the open ring (94px + half a button) on the screen. */
+.hub[data-stacked='true'] {
+  --hub-y: clamp(122px, calc(100% * var(--row-edge) / var(--rows)), calc(100% - 122px));
+}
+
+/* Rows under 140px are too flat to clear even from their edge, so move beside
+   the readout. The factor turns the height comparison into an on/off switch.
+   Keep the limits in step with the container query in PlayerPanel. */
+@media (min-width: 480px) {
+  .hub[data-stacked='true'] {
+    --hub-x: clamp(50%, calc(50% + (140px * var(--rows) - 100dvh) * 1000), 76%);
+  }
 }
 
 .hub__backdrop {
@@ -88,8 +121,8 @@ const run = (action: HubAction) => {
 .hub__toggle,
 .hub__action {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  top: var(--hub-y);
+  left: var(--hub-x);
   display: grid;
   place-items: center;
   pointer-events: auto;

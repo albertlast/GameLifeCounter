@@ -19,6 +19,18 @@ describe('App', () => {
     expect(document.documentElement.dataset.theme).toBe('pulse')
   })
 
+  it('moves the hub off centre only for the stacked layout', async () => {
+    const wrapper = mount(App)
+    const game = useGame()
+    game.setPlayerCount(3)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.hub').attributes('data-stacked')).toBeUndefined()
+
+    game.setLayout('stacked')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.hub').attributes('data-stacked')).toBe('true')
+  })
+
   it('opens the settings sheet from the hub', async () => {
     const wrapper = mount(App)
 
