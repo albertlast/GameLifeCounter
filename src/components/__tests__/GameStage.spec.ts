@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import GameStage from '../GameStage.vue'
@@ -74,6 +74,40 @@ describe('GameStage', () => {
       bigStep: 500,
       counters: [],
     })
+  })
+
+  it('shows who is out and who won, until the table says otherwise', async () => {
+    const { store, wrapper } = mountStage()
+    const panels = wrapper.findAllComponents(PlayerPanel)
+
+    store.setLife(0, 0)
+    await nextTick()
+    expect(panels[0].props('status')).toBe('out')
+    expect(panels[1].props('isWinner')).toBe(true)
+
+    await panels[0].vm.$emit('spare')
+    await nextTick()
+    expect(panels[0].props('status')).toBe('low')
+    expect(panels[1].props('isWinner')).toBe(false)
+  })
+
+  it('vibrates on a life change unless it is switched off', async () => {
+    const vibrate = vi.fn()
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true })
+    try {
+      const { store, wrapper } = mountStage()
+      const panel = wrapper.findComponent(PlayerPanel)
+
+      await panel.vm.$emit('life', -1)
+      await panel.vm.$emit('life', -10)
+      expect(vibrate.mock.calls).toEqual([[8], [20]])
+
+      store.setHaptics(false)
+      await panel.vm.$emit('life', -1)
+      expect(vibrate).toHaveBeenCalledTimes(2)
+    } finally {
+      Reflect.deleteProperty(navigator, 'vibrate')
+    }
   })
 
   it('flags the randomly picked starting player', () => {

@@ -11,6 +11,10 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: 'prompt',
+      workbox: {
+        // The defaults plus the bundled font, so it is there offline.
+        globPatterns: ['**/*.{js,css,html,woff2}'],
+      },
       manifest: {
         name: 'Game Life Counter',
         short_name: 'Life Counter',

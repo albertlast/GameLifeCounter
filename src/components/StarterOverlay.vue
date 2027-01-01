@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppIcon from './AppIcon.vue'
+import { playerColorVars } from '../theme/playerColor'
 import type { Player } from '../game/types'
 
 defineProps<{ player: Player }>()
@@ -15,7 +16,7 @@ const emit = defineEmits<{ (e: 'close'): void }>()
     :aria-label="`${player.name} starts`"
     @click="emit('close')"
   >
-    <div class="starter__card" :style="{ '--player-hue': player.hue }">
+    <div class="starter__card" :style="playerColorVars(player.hue)">
       <AppIcon name="crown" class="starter__crown" />
       <p class="starter__name">{{ player.name }}</p>
       <p class="starter__hint">starts the game — tap to dismiss</p>
@@ -41,14 +42,16 @@ const emit = defineEmits<{ (e: 'close'): void }>()
   place-items: center;
   gap: 6px;
   padding: 34px 46px;
-  border: 1px solid hsl(var(--player-hue) 85% 65% / 0.5);
+  border: 1px solid var(--player-tint);
   border-radius: var(--radius-lg);
   background: linear-gradient(
     160deg,
-    hsl(var(--player-hue) 80% 42%) 0%,
-    hsl(var(--player-hue) 75% 24%) 100%
+    var(--player-bright),
+    var(--player-base) 45%,
+    var(--player-deep)
   );
-  box-shadow: 0 30px 80px hsl(var(--player-hue) 90% 12% / 0.75);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
+  color: var(--player-ink);
   text-align: center;
   animation: pop var(--dur) var(--ease);
 }
@@ -59,6 +62,7 @@ const emit = defineEmits<{ (e: 'close'): void }>()
 }
 
 .starter__name {
+  font-family: var(--font-display);
   font-size: clamp(1.8rem, 9vw, 3rem);
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -66,7 +70,7 @@ const emit = defineEmits<{ (e: 'close'): void }>()
 
 .starter__hint {
   font-size: 0.85rem;
-  opacity: 0.75;
+  opacity: 0.85;
 }
 
 @keyframes fade {

@@ -8,7 +8,9 @@ import { GAME_PRESETS } from '../game/presets'
 import { layoutsForPlayers } from '../game/layouts'
 import { MAX_PLAYERS, MIN_PLAYERS } from '../game/types'
 import { THEMES } from '../theme/themes'
+import { playerPalette } from '../theme/playerColor'
 import { useFullscreen, useWakeLock } from '../composables/useScreen'
+import { supportsHaptics } from '../composables/useHaptics'
 
 const emit = defineEmits<{ (e: 'close'): void }>()
 
@@ -154,7 +156,7 @@ const startNewGame = () => {
           <span
             class="theme__swatch"
             :style="{
-              background: `linear-gradient(135deg, hsl(${theme.preview[0]} 92% 50%), hsl(${theme.preview[1]} 88% 45%))`,
+              background: `linear-gradient(135deg, ${playerPalette(theme.preview[0]).base}, ${playerPalette(theme.preview[1]).base})`,
             }"
           />
           <span class="option__text">
@@ -173,7 +175,7 @@ const startNewGame = () => {
       </div>
       <div class="players">
         <div v-for="player in game.activePlayers.value" :key="player.id" class="player">
-          <span class="player__dot" :style="{ background: `hsl(${player.hue} 92% 50%)` }" />
+          <span class="player__dot" :style="{ background: playerPalette(player.hue).base }" />
           <input
             :id="`player-name-${player.id}`"
             :name="`player-name-${player.id}`"
@@ -229,6 +231,20 @@ const startNewGame = () => {
           <span class="option__hint">Stops the display from sleeping mid-game</span>
         </span>
         <span class="switch" :data-on="wakeLock.active.value" />
+      </button>
+      <button
+        v-if="supportsHaptics()"
+        class="toggle"
+        type="button"
+        :aria-pressed="game.state.haptics"
+        @click="game.setHaptics(!game.state.haptics)"
+      >
+        <AppIcon name="vibrate" />
+        <span class="option__text">
+          <span class="option__name">Vibration</span>
+          <span class="option__hint">A short buzz when a life total changes</span>
+        </span>
+        <span class="switch" :data-on="game.state.haptics" />
       </button>
       <p v-if="wakeLock.error.value" class="error">{{ wakeLock.error.value }}</p>
     </section>
@@ -361,6 +377,7 @@ const startNewGame = () => {
    middle so the buttons read as a natural range. */
 .stepper__value {
   order: 1;
+  font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;

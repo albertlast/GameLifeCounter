@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { seatLayout } from '../game/layouts'
 import { DEFAULT_HUES } from '../game/store'
+import { playerColorVars } from '../theme/playerColor'
 
 const { playerCount, layoutId } = defineProps<{
   playerCount: number
@@ -28,7 +29,7 @@ const layout = computed(() => seatLayout(playerCount, layoutId))
       :key="index"
       class="preview__seat"
       :data-edge="EDGE[seat.rotation]"
-      :style="{ gridArea: seat.gridArea, '--seat-hue': DEFAULT_HUES[index] ?? 0 }"
+      :style="{ gridArea: seat.gridArea, ...playerColorVars(DEFAULT_HUES[index] ?? 0) }"
     />
   </div>
 </template>
@@ -48,14 +49,14 @@ const layout = computed(() => seatLayout(playerCount, layoutId))
 .preview__seat {
   position: relative;
   border-radius: 2px;
-  background: hsl(var(--seat-hue, 0) 70% 50% / 0.5);
+  background: color-mix(in oklab, var(--player-base) 65%, transparent);
 }
 
 /* The bar marks the edge that player sits at. */
 .preview__seat::after {
   content: '';
   position: absolute;
-  background: hsl(var(--seat-hue, 0) 85% 68%);
+  background: var(--player-tint);
   border-radius: 2px;
 }
 

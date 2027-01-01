@@ -3,20 +3,21 @@
 
   Everything the UI paints comes from these variables. A theme only has to
   redefine the token block; components never hard-code colours. The per-player
-  hue is injected as `--player-hue` on the panel element.
+  palette (`--player-base`, `--player-ink`, …) is injected on the panel
+  element, see theme/playerColor.ts.
 
-  IMPORTANT: a token whose value reads `--player-hue` must be declared on the
+  IMPORTANT: a token whose value reads a `--player-*` colour must be declared on the
   panel itself (see the `[data-theme] .panel` blocks below). `var()` inside a
   custom property is substituted in the context of the element that *declares*
-  it, so the same token declared on `:root` would always resolve the hue to its
-  fallback and paint every player the same colour.
+  it, so the same token declared on `:root` would always resolve the colour to
+  its fallback and paint every player the same.
 */
 
 :root {
   color-scheme: dark;
 
   --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-display: var(--font-ui);
+  --font-display: 'Saira Variable', var(--font-ui);
 
   --radius-lg: 26px;
   --radius-md: 16px;
@@ -25,6 +26,7 @@
   --ease: cubic-bezier(0.22, 0.9, 0.24, 1);
   --dur-fast: 130ms;
   --dur: 220ms;
+  --dur-slow: 600ms;
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -54,12 +56,15 @@
   --life-weight: 800;
   --life-letter-spacing: -0.04em;
   --life-shadow: none;
-  --zone-size: 100%;
+  /* Shared by the digits of the total, each about 0.6em wide. */
+  --life-width: 100cqw;
+  --zone-size: min(18cqw, 60px);
+  --zone-icon: clamp(16px, min(9cqh, 9cqw), 40px);
   --zone-radius: 0;
   --zone-bg: transparent;
   --zone-border: none;
-  --zone-opacity: 0.55;
-  --name-opacity: 0.72;
+  --zone-opacity: 0.6;
+  --name-opacity: 0.85;
 }
 
 /* ── Pulse ───────────────────────────────────────────────────────────────
@@ -71,23 +76,18 @@
   --stage-gap: 2px;
   --panel-radius: 0px;
   --panel-pad: 0px;
-  --panel-fg: #ffffff;
   --life-weight: 800;
-  --zone-opacity: 0.5;
-  --name-opacity: 0.68;
+  --zone-opacity: 0.6;
+  --name-opacity: 0.9;
 }
 
 [data-theme='pulse'] .panel {
-  --panel-bg: linear-gradient(
-    155deg,
-    hsl(var(--player-hue, 0) 96% 54%) 0%,
-    hsl(var(--player-hue, 0) 90% 40%) 55%,
-    hsl(var(--player-hue, 0) 92% 31%) 100%
-  );
-  --panel-shadow: inset 0 0 120px hsl(var(--player-hue, 0) 100% 22% / 0.55);
-  --life-shadow: 0 6px 34px hsl(var(--player-hue, 0) 100% 18% / 0.65);
-  --chip-bg: rgba(0, 0, 0, 0.22);
-  --chip-border: rgba(255, 255, 255, 0.28);
+  --panel-fg: var(--player-ink, #ffffff);
+  --panel-bg:
+    radial-gradient(120% 90% at 12% 0%, var(--player-bright, #888888), transparent 70%),
+    linear-gradient(165deg, var(--player-base, #666666) 35%, var(--player-deep, #444444) 100%);
+  --chip-bg: color-mix(in oklab, var(--player-ink, #ffffff) 12%, transparent);
+  --chip-border: color-mix(in oklab, var(--player-ink, #ffffff) 35%, transparent);
 }
 
 /* ── Arena ───────────────────────────────────────────────────────────────
@@ -101,29 +101,30 @@
   --panel-pad: clamp(4px, min(2.5cqw, 4cqh), 22px);
   --panel-fg: #eef2ff;
   --life-weight: 300;
-  --life-letter-spacing: -0.05em;
-  --zone-size: min(26cqw, 30cqh);
+  --life-letter-spacing: -0.04em;
+  --life-width: 82cqw;
+  --zone-size: min(21cqw, 30cqh, 120px);
   --zone-radius: 999px;
   --zone-opacity: 0.9;
-  --name-opacity: 0.85;
+  --name-opacity: 0.9;
 }
 
 [data-theme='arena'] .panel {
   --panel-bg:
-    linear-gradient(
-      160deg,
-      hsl(var(--player-hue, 0) 62% 24% / 0.92) 0%,
-      hsl(var(--player-hue, 0) 45% 11% / 0.94) 70%
+    radial-gradient(
+      110% 80% at 50% 0%,
+      color-mix(in oklab, var(--player-base, #666666) 46%, transparent),
+      transparent 75%
     ),
-    #0d0f16;
-  --panel-border: 1px solid hsl(var(--player-hue, 0) 75% 62% / 0.34);
-  --panel-shadow:
-    0 18px 44px rgba(0, 0, 0, 0.5), inset 0 1px 0 hsl(var(--player-hue, 0) 90% 80% / 0.18);
-  --life-shadow: 0 0 46px hsl(var(--player-hue, 0) 95% 55% / 0.28);
-  --zone-bg: hsl(var(--player-hue, 0) 70% 70% / 0.12);
-  --zone-border: 1px solid hsl(var(--player-hue, 0) 80% 70% / 0.3);
-  --chip-bg: hsl(var(--player-hue, 0) 60% 70% / 0.12);
-  --chip-border: hsl(var(--player-hue, 0) 75% 70% / 0.32);
+    color-mix(in oklab, var(--player-deep, #444444) 24%, #0c0e15);
+  --panel-border: 1px solid color-mix(in oklab, var(--player-tint, #aaaaaa) 42%, transparent);
+  --panel-shadow: inset 0 1px 0 color-mix(in oklab, var(--player-tint, #aaaaaa) 30%, transparent);
+  --life-shadow: 0 0 0.35em color-mix(in oklab, var(--player-tint, #aaaaaa) 45%, transparent);
+  --zone-bg: color-mix(in oklab, var(--player-tint, #aaaaaa) 14%, transparent);
+  --zone-border: 1px solid color-mix(in oklab, var(--player-tint, #aaaaaa) 36%, transparent);
+  --chip-bg: color-mix(in oklab, var(--player-tint, #aaaaaa) 14%, transparent);
+  --chip-border: color-mix(in oklab, var(--player-tint, #aaaaaa) 36%, transparent);
+  --tag-fg: #10131c;
 }
 
 *,

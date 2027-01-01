@@ -7,6 +7,8 @@ export interface Player {
   hue: number
   life: number
   counters: Record<CounterKind, number>
+  /** Plays on despite a lethal total, because the table said so. */
+  spared?: boolean
 }
 
 export interface GamePreset {
@@ -49,6 +51,8 @@ export interface GameState {
   playerCount: number
   startingLife: number
   players: Player[]
+  /** Vibrate on life changes, where the device can. */
+  haptics: boolean
 }
 
 export const MIN_PLAYERS = 2
@@ -60,9 +64,4 @@ export type PlayerCount = 2 | 3 | 4 | 5 | 6
 export const COUNTER_LABELS: Record<CounterKind, string> = {
   poison: 'Poison',
   energy: 'Energy',
-}
-
-export const COUNTER_ICONS: Record<CounterKind, string> = {
-  poison: '☠',
-  energy: '⚡',
 }

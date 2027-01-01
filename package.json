@@ -15,6 +15,7 @@
     "format": "prettier --write \"{src,.}/**/*.{ts,vue,css,json,html}\""
   },
   "dependencies": {
+    "@fontsource-variable/saira": "^6.0.0",
     "vue": "^3.5.48"
   },
   "devDependencies": {
