@@ -26,6 +26,10 @@ const firstPlayer = computed(
   () => game.activePlayers.value.find((player) => player.id === firstPlayerId.value) ?? null,
 )
 
+const stackedRows = computed(() =>
+  game.state.layoutId === 'stacked' ? game.layout.value.rows : undefined,
+)
+
 const pickFirstPlayer = () => {
   firstPlayerId.value = game.randomFirstPlayer()
   showStarter.value = true
@@ -62,7 +66,7 @@ const onHubAction = (action: HubAction) => {
     <GameStage :first-player-id="firstPlayerId" />
 
     <MatchTimerBar v-show="showTimer" @close="showTimer = false" />
-    <ControlHub @action="onHubAction" />
+    <ControlHub :stacked-rows="stackedRows" @action="onHubAction" />
 
     <SettingsSheet v-if="showSettings" @close="showSettings = false" />
     <DiceSheet v-if="showDice" @close="showDice = false" />

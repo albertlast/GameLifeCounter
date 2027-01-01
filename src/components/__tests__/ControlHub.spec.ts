@@ -13,6 +13,17 @@ describe('ControlHub', () => {
     ).toBe(true)
   })
 
+  it('sits on a row edge when seats are stacked, not on the middle life total', () => {
+    const hub = (stackedRows?: number) =>
+      mount(ControlHub, { props: { stackedRows } }).find<HTMLElement>('.hub')
+
+    expect(hub().attributes('data-stacked')).toBeUndefined()
+    expect(hub(3).attributes('data-stacked')).toBe('true')
+    expect(hub(3).element.style.getPropertyValue('--rows')).toBe('3')
+    expect(hub(3).element.style.getPropertyValue('--row-edge')).toBe('2')
+    expect(hub(4).element.style.getPropertyValue('--row-edge')).toBe('2')
+  })
+
   it('makes the closed ring inert rather than aria-hidden', async () => {
     // aria-hidden on the ring is invalid: it keeps focus after an action is
     // picked, and hiding a focused element from assistive tech is an error.

@@ -156,7 +156,9 @@ const capture = (event: PointerEvent) => {
 .panel {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  /* Pin the row to the panel: a content-sized one grows with the square zone
+     glyphs and pushes everything out of a wide, short seat. */
+  grid-template: minmax(0, 1fr) / 1fr minmax(0, auto) 1fr;
   align-items: center;
   width: 100%;
   height: 100%;
@@ -201,6 +203,7 @@ const capture = (event: PointerEvent) => {
   place-items: center;
   width: var(--zone-size);
   max-width: 100%;
+  max-height: 100%;
   aspect-ratio: 1;
   border: var(--zone-border);
   border-radius: var(--zone-radius);
@@ -350,5 +353,47 @@ const capture = (event: PointerEvent) => {
 
 .chip__step:active {
   transform: scale(0.9);
+}
+
+/*
+  Many seats stacked on a landscape screen leave each one a flat strip. There
+  is no height for a column of name, total and counters, but plenty of width,
+  so the readout becomes a single line. Must stay after the base rules, like
+  the narrow query above. ControlHub moves aside at the same seat height.
+*/
+@container (max-height: 140px) and (min-width: 480px) {
+  .readout {
+    flex-direction: row;
+    gap: 14px;
+  }
+
+  .name {
+    max-width: 20cqw;
+    font-size: max(11px, 14cqh);
+    letter-spacing: 0.08em;
+  }
+
+  .life {
+    font-size: 62cqh;
+  }
+
+  /* Keeps its width while hidden so the line does not jump on a tap. */
+  .delta {
+    order: 1;
+    min-width: 3ch;
+    font-size: max(12px, 22cqh);
+  }
+
+  .chips {
+    flex-wrap: nowrap;
+    order: 2;
+    margin-top: 0;
+    font-size: max(11px, 16cqh);
+  }
+
+  .zone__glyph {
+    width: 64cqh;
+    font-size: 30cqh;
+  }
 }
 </style>
