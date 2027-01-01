@@ -3,11 +3,15 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
+import basicSsl from '@vitejs/plugin-basic-ssl'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [
+    // `npm run preview:lan`: phones only get the crypto APIs over
+    // HTTPS, so the local network needs a (self-signed) certificate.
+    mode === 'lan' && basicSsl(),
     vue(),
     VitePWA({
       registerType: 'prompt',
@@ -48,4 +52,4 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
-})
+}))
